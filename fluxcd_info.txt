@@ -1,6 +1,51 @@
 This file hopefully contains usefull information about FluxCD 
 and how it works
 
+GitOps Intro:
+
+- GitOps is a moder cloud native approach to Continuos Deploymnt that leverages the Git version control
+- Git acts as a single source of truth for all configuration, infrastructure and application code.
+
+GitOps Principles:
+ It has 4 principles:
+ > The declarative system is described declarativetly
+ > Desired state is versioned in a Git Repository
+ > Any changes can be automatically pulled and applied to one or more targets
+ > GitOps agents ensure correctness and reconcile the system to match the desired state
+   - Reconciliation Loop:
+            Desired states <-------------> Current State
+   
+What/Why/How FluxCD:
+
+What is FluxCD:
+  > Flux is a tool for maintaning Kuberneted clusters in syn with configurations defines on source resposiroies like Git Helm, Container Image, S3.
+  > Continuosly monitors running applications, comparing their live state to the desired state.
+  > It reposrts the deviations to help developers manually or automatically synchronize the live state woth the desired state.
+
+Why use FluxCD:
+  > It extends the benefits of declarative specifications an Git-based configuration management
+  > It enables application deployment (CD) through sutomatic reconciliation and provides alerting, notifications
+  > It can even scan image repositories and update container images automatically before pushing/commiting them back to  a Git repository
+
+How FluxCD Works:
+  > It follows the GitOps pattern by using Git repositories as the source of throuh for the desired state of applications and infrastructure
+  > Based on the resources it is either poing to use Helm Cntroller or Kustomize Controller to deploy and manage applications.
+
+Some Concepts and Terminology:
+  > Bootstrap: Process of Installating the Flux components in a GitOps manner.
+  > Agent: Flux's controllers are "software agents" that implement a control loop.
+  > Controller: Flux controllers (Kuberetes controller patter) use a control loop along with custom resources definitions to manage an aspect of cluster state.
+  > Sources: Define the origin of a repository containing the desired state of a system and the requiremets to obtain ot
+  > Kustomization: Represents a local set of kustomize overlay that Flux is supposed to reconcile in the cluster
+  > Reconciliation: Ensuring that a given state ( e.g. application running in the cluster, infrastructure) maches a desired state declaratively defined in Git.
+  > Suspend: Suspends the reconciliation of a resource.
+  > Resume: Resume a suspeded resource.
+  > Prune: Any Kubernete object applied on the cluster but missing from the current source, are removed from a cluster automatically if prune is set to true.
+  > Image: Flux Image command works with image automation objects to update a Git repository when new container images are available.
+
+
+
+
 Documentation page:
 https://fluxcd.io/
 https://fluxcd.io/flux/
@@ -29,5 +74,152 @@ $ flux bootstrap github \
   --private=false
 
 
+Lab2:
+
+Checking for flux version:
+root@controlplane:~$ flux -v
+flux version 2.7.5
+
+Setting up FluxCD bootstrap to the GitHub repo:
+root@controlplane:~$ export GH_USERNAME=dfrancoa
+root@controlplane:~$ flux bootstrap github --owner=$GH_USERNAME --repository=block-buster --path=flux-cluster/dev-cluster --personal=true --private=false
+Please enter your GitHub personal access token (PAT): 
+► connecting to github.com
+► cloning branch "main" from Git repository "https://github.com/dfrancoa/block-buster.git"
+✔ cloned repository
+► generating component manifests
+✔ generated component manifests
+✔ committed component manifests to "main" ("168d0bf0a348c683a9377aacbe7c1c42cae02f94")
+► pushing component manifests to "https://github.com/dfrancoa/block-buster.git"
+► installing components in "flux-system" namespace
+✔ installed components
+✔ reconciled components
+► determining if source secret "flux-system/flux-system" exists
+► generating source secret
+✔ public key: ecdsa-sha2-nistp384 AAAAE2VjZHNhLXNoYTItbmlzdHAzODQAAAAIbmlzdHAzODQAAABhBKFh7+B4ECRWcRhHspEU7PGl0z5ABU6pUPnPIGvN+xR+tcxg8eehZQtS5niS22FlzHjDQCFbcPpyN3ZFB1QxQt7YIfwtIaTH7GXVw8IPYPtDRV8uJ0gGSJTpPJkv7HImuQ==
+✔ configured deploy key "flux-system-main-flux-system-./flux-cluster/dev-cluster" for "https://github.com/dfrancoa/block-buster"
+► applying source secret "flux-system/flux-system"
+✔ reconciled source secret
+► generating sync manifests
+✔ generated sync manifests
+✔ committed sync manifests to "main" ("c5df6857a1bb9655c9c4fa712896eb25903ce5dd")
+► pushing sync manifests to "https://github.com/dfrancoa/block-buster.git"
+► applying sync manifests
+✔ reconciled sync configuration
+◎ waiting for GitRepository "flux-system/flux-system" to be reconciled
+✔ GitRepository reconciled successfully
+◎ waiting for Kustomization "flux-system/flux-system" to be reconciled
+✔ Kustomization reconciled successfully
+► confirming components are healthy
+✔ helm-controller: deployment ready
+✔ kustomize-controller: deployment ready
+✔ notification-controller: deployment ready
+✔ source-controller: deployment ready
+✔ all components are healthy
+
+After doing all necessary steps to copy the file needed for the application to run from one repo to another:
+
+root@controlplane:~/block-buster/flux-cluster/dev-cluster/1-demo$ ll
+total 20
+drwxr-xr-x 2 root root 4096 Jan 16 02:27 ./
+drwxr-xr-x 4 root root 4096 Jan 16 02:25 ../
+-rw-r--r-- 1 root root 1275 Jan 16 02:26 deployment.yml
+-rw-r--r-- 1 root root   58 Jan 16 02:26 namespace.yml
+-rw-r--r-- 1 root root  306 Jan 16 02:27 service.yml
+
+Commit the files to the repo:
+
+root@controlplane:~/block-buster$ git add .
+root@controlplane:~/block-buster$ git commit -m "1-demo"
+[main ede4e39] 1-demo
+ 3 files changed, 74 insertions(+)
+ create mode 100644 flux-cluster/dev-cluster/1-demo/deployment.yml
+ create mode 100644 flux-cluster/dev-cluster/1-demo/namespace.yml
+ create mode 100644 flux-cluster/dev-cluster/1-demo/service.yml
+root@controlplane:~/block-buster$ git push
+Username for 'https://github.com': dfrancoa
+Password for 'https://dfrancoa@github.com': 
+Enumerating objects: 11, done.
+Counting objects: 100% (11/11), done.
+Compressing objects: 100% (7/7), done.
+Writing objects: 100% (8/8), 1.14 KiB | 585.00 KiB/s, done.
+Total 8 (delta 0), reused 0 (delta 0), pack-reused 0
+To https://github.com/dfrancoa/block-buster
+   c5df685..ede4e39  main -> main
+
+Check Kustomizaton:
+
+root@controlplane:~/block-buster$ flux get kustomization flux-system
+NAME            REVISION                SUSPENDED       READY   MESSAGE                              
+flux-system     main@sha1:ede4e392      False           True    Applied revision: main@sha1:ede4e392
 
 
+Check status of the namespace that was created (1-demo):
+
+root@controlplane:~/block-buster$ k get ns
+NAME                 STATUS   AGE
+1-demo               Active   3m17s
+default              Active   28d
+flux-system          Active   24m
+kube-node-lease      Active   28d
+kube-public          Active   28d
+kube-system          Active   28d
+local-path-storage   Active   28d
+root@controlplane:~/block-buster$ k -n 1-demo get all
+NAME                               READY   STATUS    RESTARTS   AGE
+pod/block-buster-b5bd9db9b-z4j65   1/1     Running   0          3m33s
+
+NAME                           TYPE       CLUSTER-IP    EXTERNAL-IP   PORT(S)        AGE
+service/block-buster-service   NodePort   10.96.47.23   <none>        80:30001/TCP   3m34s
+
+NAME                           READY   UP-TO-DATE   AVAILABLE   AGE
+deployment.apps/block-buster   1/1     1            1           3m34s
+
+NAME                                     DESIRED   CURRENT   READY   AGE
+replicaset.apps/block-buster-b5bd9db9b   1         1         1       3m34s
+root@controlplane:~/block-buster$ k -n 1-demo get pod
+NAME                           READY   STATUS    RESTARTS   AGE
+block-buster-b5bd9db9b-z4j65   1/1     Running   0          5m17s
+
+
+Changing deployment to 3 replicas instead of 1, to reconcile manually:
+
+root@controlplane:~/block-buster$ vim ~/block-buster/flux-cluster/dev-cluster/1-demo/deployment.yml 
+root@controlplane:~/block-buster$ git add .
+root@controlplane:~/block-buster$ git commit -m"update replicas to 3"
+[main 331251b] update replicas to 3
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+root@controlplane:~/block-buster$ git push
+Username for 'https://github.com': dfrancoa
+Password for 'https://dfrancoa@github.com': 
+Enumerating objects: 11, done.
+Counting objects: 100% (11/11), done.
+Compressing objects: 100% (5/5), done.
+Writing objects: 100% (6/6), 561 bytes | 561.00 KiB/s, done.
+Total 6 (delta 1), reused 0 (delta 0), pack-reused 0
+remote: Resolving deltas: 100% (1/1), completed with 1 local object.
+To https://github.com/dfrancoa/block-buster
+   ede4e39..331251b  main -> main
+
+
+Once the changes are commited and pushed to repo, run the flux reconcile command:
+
+root@controlplane:~/block-buster$ flux reconcile source git flux-system
+► annotating GitRepository flux-system in flux-system namespace
+✔ GitRepository annotated
+◎ waiting for GitRepository reconciliation
+✔ fetched revision main@sha1:331251bdcbc025fdacd3a0429b2b656815aff841
+root@controlplane:~/block-buster$ flux reconcile kustomization flux-system
+► annotating Kustomization flux-system in flux-system namespace
+✔ Kustomization annotated
+◎ waiting for Kustomization reconciliation
+✔ applied revision main@sha1:331251bdcbc025fdacd3a0429b2b656815aff841
+
+
+Check new pods created:
+
+root@controlplane:~/block-buster$ k -n 1-demo get pod
+NAME                           READY   STATUS    RESTARTS   AGE
+block-buster-b5bd9db9b-m99h9   1/1     Running   0          79s
+block-buster-b5bd9db9b-vzkg5   1/1     Running   0          79s
+block-buster-b5bd9db9b-z4j65   1/1     Running   0          10m
